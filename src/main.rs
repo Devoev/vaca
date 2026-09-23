@@ -1,4 +1,4 @@
-use chrono::{Month, NaiveDate};
+use chrono::NaiveDate;
 
 mod planner;
 mod vacation_day;
@@ -16,7 +16,8 @@ fn main() {
         planner.num_remaining_days()
     );
 
-    planner.print_month_calendar(2025, Month::December);
+    let year = planner.year(2025, 4);
+    println!("{}", year);
 }
 
 fn example_vacation_days() -> Vec<NaiveDate> {
