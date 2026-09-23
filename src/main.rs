@@ -1,25 +1,22 @@
+use chrono::{Month, NaiveDate};
+
+mod planner;
 mod vacation_day;
 
-use chrono::NaiveDate;
-
-use crate::vacation_day::VacationDay;
-
-/// Total number of vacation days per year.
-const TOTAL_VACATION_DAYS: usize = 28;
+use crate::planner::Planner;
 
 fn main() {
     holidays::init().unwrap();
 
     let dates = example_vacation_days();
-    let vacation_days = dates.into_iter().map(|date| VacationDay::from(date));
-    let taken_days = vacation_days
-        .filter(|day| matches!(day, VacationDay::Workday(..)))
-        .count();
+    let planner = Planner::new(dates.into_iter());
 
     println!(
         "You have {} vacation days left.",
-        TOTAL_VACATION_DAYS - taken_days
+        planner.num_remaining_days()
     );
+
+    planner.print_month_calendar(2025, Month::May);
 }
 
 fn example_vacation_days() -> Vec<NaiveDate> {
