@@ -1,6 +1,7 @@
 use std::fmt::{self, Display};
 
 use chrono::{Datelike, Month, NaiveDate};
+use owo_colors::OwoColorize;
 
 use crate::vacation_day::VacationDay;
 
@@ -78,10 +79,10 @@ impl Display for CalendarMonth<'_> {
                 let vacation_day = VacationDay::from(date);
 
                 match vacation_day {
-                    VacationDay::Weekend(..) => write!(f, "\x1b[44m{:>2}\x1b[0m ", day)?,
-                    VacationDay::Holiday(..) => write!(f, "\x1b[43m{:>2}\x1b[0m ", day)?,
+                    VacationDay::Weekend(..) => write!(f, "{:>2} ", day.on_blue())?,
+                    VacationDay::Holiday(..) => write!(f, "{:>2} ", day.on_yellow())?,
                     _ if self.planner.vacation_days.contains(&vacation_day) => {
-                        write!(f, "\x1b[42m{:>2}\x1b[0m ", day)?;
+                        write!(f, "{:>2} ", day.on_green())?;
                     }
                     VacationDay::Workday(..) => write!(f, "{:>2} ", day)?,
                 }
@@ -145,13 +146,14 @@ impl Display for CalendarYear<'_> {
             writeln!(f, "")?
         }
 
-        let legend_padding = grid_width.saturating_sub(LEGEND_WIDTH) / 2;
         write!(
             f,
-            "{:legend_padding$}\x1b[42m  \x1b[0m Vacation days  \
-             \x1b[44m  \x1b[0m Weekends  \
-             \x1b[43m  \x1b[0m Holidays",
-            ""
+            "{:width$}{} Vacation days  {} Weekends  {} Holidays",
+            "",
+            "  ".on_green(),
+            "  ".on_blue(),
+            "  ".on_yellow(),
+            width = grid_width.saturating_sub(LEGEND_WIDTH) / 2
         )
     }
 }
