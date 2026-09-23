@@ -2,6 +2,7 @@ use chrono::{Datelike, NaiveDate, Weekday};
 use holidays::Country;
 
 /// A vacation day.
+#[derive(Debug, PartialEq, Eq)]
 pub enum VacationDay {
     /// Any weekday that is not a holiday.
     Workday(NaiveDate),
