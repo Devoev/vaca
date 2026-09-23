@@ -59,11 +59,12 @@ impl Display for CalendarMonth<'_> {
         let days_in_month = self.month.num_days(self.year).unwrap() as i32;
         let first_weekday = first_day.weekday().num_days_from_monday() as i32;
 
-        write!(
+        writeln!(
             f,
-            "{:^CALENDAR_WIDTH$}\nMo Tu We Th Fr Sa Su \n",
-            format!("{:?} {}", self.month, self.year)
+            "{header:^CALENDAR_WIDTH$}",
+            header = format!("{:?} {}", self.month, self.year)
         )?;
+        writeln!(f, "Mo Tu We Th Fr Sa Su ")?;
 
         for week in 0..6 {
             for weekday in 0..7 {
