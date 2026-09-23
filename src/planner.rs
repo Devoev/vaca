@@ -48,17 +48,17 @@ impl Planner {
             let vac_day = VacationDay::from(date);
 
             match vac_day {
-                _ if self.vacation_days.contains(&vac_day) => {
-                    print!("\x1b[42m{:>2}\x1b[0m ", day);
-                }
-                VacationDay::Workday(..) => {
-                    print!("{:>2} ", day);
-                }
                 VacationDay::Weekend(..) => {
                     print!("\x1b[44m{:>2}\x1b[0m ", day);
                 }
                 VacationDay::Holiday(..) => {
                     print!("\x1b[43m{:>2}\x1b[0m ", day);
+                }
+                _ if self.vacation_days.contains(&vac_day) => {
+                    print!("\x1b[42m{:>2}\x1b[0m ", day);
+                }
+                VacationDay::Workday(..) => {
+                    print!("{:>2} ", day);
                 }
             }
 
