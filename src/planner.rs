@@ -70,7 +70,7 @@ impl Display for CalendarMonth<'_> {
                 let day = week * 7 + weekday - first_weekday + 1;
 
                 if !(1..=days_in_month).contains(&day) {
-                    f.write_str("   ")?;
+                    write!(f, "   ")?;
                     continue;
                 }
 
@@ -90,7 +90,7 @@ impl Display for CalendarMonth<'_> {
             }
 
             if week < 5 {
-                f.write_str("\n")?;
+                writeln!(f, "")?
             }
         }
 
@@ -122,7 +122,11 @@ impl Display for CalendarYear<'_> {
             .collect();
 
         let grid_width = self.columns * MONTH_WIDTH + (self.columns - 1) * MONTH_GAP.len();
-        writeln!(f, "{:=^grid_width$}", format!(" [ {} ] ", self.year))?;
+        writeln!(
+            f,
+            "{header:=^grid_width$}",
+            header = format!(" [ {} ] ", self.year)
+        )?;
 
         for calendar_row in calendars.chunks(self.columns) {
             for line in 0..MONTH_HEIGHT {
@@ -138,9 +142,9 @@ impl Display for CalendarYear<'_> {
                             .expect("CalendarMonth always renders eight lines"),
                     )?;
                 }
-                f.write_str("\n")?;
+                writeln!(f, "")?
             }
-            f.write_str("\n")?;
+            writeln!(f, "")?
         }
 
         let legend_padding = grid_width.saturating_sub(LEGEND_WIDTH) / 2;
