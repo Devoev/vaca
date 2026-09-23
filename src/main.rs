@@ -1,4 +1,5 @@
 use chrono::NaiveDate;
+use owo_colors::OwoColorize;
 
 mod planner;
 mod vacation_day;
@@ -11,16 +12,18 @@ fn main() {
     let dates = example_vacation_days();
     let planner = Planner::new(dates.into_iter());
 
-    //     println!(
-    //         "You have {} vacation days left.",
-    //         planner.num_remaining_days()
-    //     );
-    //
-    //     println!("");
-
     println!("{}", planner.year(2025, 4));
     println!("");
     println!("{}", planner.year(2026, 4));
+    println!("");
+
+    let remaining_2025 = planner.num_remaining_days(2025, 28);
+    let remaining_2026 = planner.num_remaining_days(2026, 30 + remaining_2025);
+    println!(
+        "You had {} vacation days left in 2025 and have {} vacation days left in 2026.",
+        remaining_2025.bold().bright_red(),
+        remaining_2026.bold().bright_red(),
+    );
 }
 
 fn example_vacation_days() -> Vec<NaiveDate> {
@@ -53,7 +56,7 @@ fn example_vacation_days() -> Vec<NaiveDate> {
     dates.extend(start.iter_days().take(10));
 
     let start = NaiveDate::from_ymd_opt(2026, 11, 2).unwrap();
-    dates.extend(start.iter_days().take(6));
+    dates.extend(start.iter_days().take(7));
 
     dates
 }

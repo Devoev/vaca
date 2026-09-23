@@ -6,3 +6,4 @@ edition = "2024"
 [dependencies]
 chrono = "0.4.45"
 holidays = "0.1.0"
+owo-colors = "4.4"
