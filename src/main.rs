@@ -16,6 +16,8 @@ fn main() {
         planner.num_remaining_days()
     );
 
+    println!("");
+
     let year = planner.year(2025, 4);
     println!("{}", year);
 }

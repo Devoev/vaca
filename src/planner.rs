@@ -107,8 +107,10 @@ pub struct CalendarYear<'a> {
 
 impl Display for CalendarYear<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        const MONTH_WIDTH: usize = 21;
         const MONTH_HEIGHT: usize = 8;
         const MONTH_GAP: &str = "    ";
+        const LEGEND_WIDTH: usize = "   Vacation days     Weekends     Holidays".len();
 
         let calendars: Vec<_> = (1_u8..=12)
             .map(|number| CalendarMonth {
@@ -119,7 +121,8 @@ impl Display for CalendarYear<'_> {
             .map(|calendar| calendar.to_string())
             .collect();
 
-        writeln!(f, "{}", self.year)?;
+        let grid_width = self.columns * MONTH_WIDTH + (self.columns - 1) * MONTH_GAP.len();
+        writeln!(f, "{:=^grid_width$}", format!(" [ {} ] ", self.year))?;
 
         for calendar_row in calendars.chunks(self.columns) {
             for line in 0..MONTH_HEIGHT {
@@ -140,6 +143,13 @@ impl Display for CalendarYear<'_> {
             f.write_str("\n")?;
         }
 
-        f.write_str("Vacation days: green, weekends: blue")
+        let legend_padding = grid_width.saturating_sub(LEGEND_WIDTH) / 2;
+        write!(
+            f,
+            "{:legend_padding$}\x1b[42m  \x1b[0m Vacation days  \
+             \x1b[44m  \x1b[0m Weekends  \
+             \x1b[43m  \x1b[0m Holidays",
+            ""
+        )
     }
 }
