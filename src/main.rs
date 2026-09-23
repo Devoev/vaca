@@ -16,7 +16,7 @@ fn main() {
         planner.num_remaining_days()
     );
 
-    planner.print_month_calendar(2025, Month::May);
+    planner.print_month_calendar(2025, Month::December);
 }
 
 fn example_vacation_days() -> Vec<NaiveDate> {
