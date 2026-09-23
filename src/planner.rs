@@ -4,9 +4,6 @@ use chrono::{Datelike, Month, NaiveDate};
 
 use crate::vacation_day::VacationDay;
 
-/// Total number of vacation days per year.
-const TOTAL_VACATION_DAYS: usize = 28;
-
 /// Vacation planner.
 pub struct Planner {
     vacation_days: Vec<VacationDay>,
@@ -21,16 +18,16 @@ impl Planner {
     }
 
     /// Returns the total number of days used for vacation.
-    pub fn num_taken_days(&self) -> usize {
+    pub fn num_taken_days(&self, year: i32) -> usize {
         self.vacation_days
             .iter()
-            .filter(|day| matches!(day, VacationDay::Workday(..)))
+            .filter(|day| matches!(day, VacationDay::Workday(date) if date.year() == year))
             .count()
     }
 
     /// Returns the total number of remaining vacation days.
-    pub fn num_remaining_days(&self) -> usize {
-        TOTAL_VACATION_DAYS - self.num_taken_days()
+    pub fn num_remaining_days(&self, year: i32, total_days_year: usize) -> usize {
+        total_days_year - self.num_taken_days(year)
     }
 
     /// Returns a [`CalendarYear`] for the given `year` and `columns` months per row.
