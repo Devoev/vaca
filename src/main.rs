@@ -11,20 +11,22 @@ fn main() {
     let dates = example_vacation_days();
     let planner = Planner::new(dates.into_iter());
 
-    println!(
-        "You have {} vacation days left.",
-        planner.num_remaining_days()
-    );
+    //     println!(
+    //         "You have {} vacation days left.",
+    //         planner.num_remaining_days()
+    //     );
+    //
+    //     println!("");
 
+    println!("{}", planner.year(2025, 4));
     println!("");
-
-    let year = planner.year(2025, 4);
-    println!("{}", year);
+    println!("{}", planner.year(2026, 4));
 }
 
 fn example_vacation_days() -> Vec<NaiveDate> {
     let mut dates = Vec::new();
 
+    // 2025
     dates.push(NaiveDate::from_ymd_opt(2025, 5, 2).unwrap());
 
     let start = NaiveDate::from_ymd_opt(2025, 10, 15).unwrap();
@@ -38,6 +40,20 @@ fn example_vacation_days() -> Vec<NaiveDate> {
 
     let start = NaiveDate::from_ymd_opt(2025, 12, 22).unwrap();
     dates.extend(start.iter_days().take(17));
+
+    // 2026
+    dates.push(NaiveDate::from_ymd_opt(2026, 5, 15).unwrap());
+
+    let start = NaiveDate::from_ymd_opt(2026, 6, 19).unwrap();
+    dates.extend(start.iter_days().take(3));
+
+    dates.push(NaiveDate::from_ymd_opt(2026, 8, 28).unwrap());
+
+    let start = NaiveDate::from_ymd_opt(2026, 9, 16).unwrap();
+    dates.extend(start.iter_days().take(10));
+
+    let start = NaiveDate::from_ymd_opt(2026, 10, 15).unwrap();
+    dates.extend(start.iter_days().take(6));
 
     dates
 }
