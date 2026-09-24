@@ -1,6 +1,7 @@
 use chrono::NaiveDate;
 use owo_colors::OwoColorize;
 
+mod display;
 mod planner;
 mod vacation_day;
 
