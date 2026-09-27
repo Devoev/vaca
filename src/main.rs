@@ -1,5 +1,10 @@
+use std::error::Error;
+
 use chrono::NaiveDate;
+use icalendar::{Calendar, Component};
 use owo_colors::OwoColorize;
+use reqwest::Client;
+use tokio;
 
 mod display;
 mod planner;
@@ -7,10 +12,12 @@ mod vacation_day;
 
 use crate::planner::Planner;
 
-fn main() {
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn Error>> {
     holidays::init().unwrap();
 
-    let planner = example_planner();
+    // let planner = example_planner();
+    let planner = planner_from_ics().await?;
 
     println!("{}", planner.year(2025, 4));
     println!("");
@@ -20,6 +27,46 @@ fn main() {
         "You have {} vacation days left.",
         planner.num_remaining_days().bold().bright_red(),
     );
+
+    Ok(())
+}
+
+async fn planner_from_ics() -> Result<Planner, Box<dyn Error>> {
+    // Get credentials from environment variables
+    dotenvy::dotenv()?;
+    let url = std::env::var("CAL_URL")?;
+    let username = std::env::var("CAL_USERNAME")?;
+    let password = std::env::var("CAL_PASSWORD")?;
+
+    // Fetch the calendar data and parse
+    let client = Client::new();
+    let response = client
+        .get(url)
+        .basic_auth(username, Some(password))
+        .send()
+        .await?;
+
+    if !response.status().is_success() {
+        panic!("Request failed with status: {}", response.status());
+    }
+
+    let respone_text = response.text().await?;
+    let calendar: Calendar = respone_text.parse()?;
+
+    // Collect vacation dates
+    let mut dates = Vec::new();
+    for event in calendar
+        .events()
+        .filter(|event| event.get_summary().unwrap().contains("Urlaub"))
+    {
+        let start = event.get_start().unwrap().date_naive();
+        let end = event.get_end().unwrap().date_naive();
+        let num_days = (end - start).num_days();
+        dates.extend(start.iter_days().take(num_days as usize));
+    }
+
+    // Construct planner
+    Ok(Planner::new(dates.into_iter(), 2025..=2026, &[28, 30]))
 }
 
 fn example_planner() -> Planner {
