@@ -15,14 +15,14 @@ mod holidays;
 pub use allowance::{AllowanceConfig, CarryOver};
 pub use calendar::CalendarConfig;
 pub use colors::CalendarColors;
-pub use holidays::HolidaysConfig;
+pub use holidays::HolidayRules;
 
 /// Contents of the config file.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub calendar: CalendarConfig,
-    pub holidays: HolidaysConfig,
+    pub holidays: HolidayRules,
     pub allowance: AllowanceConfig,
     #[serde(default)]
     pub colors: CalendarColors,
