@@ -5,15 +5,21 @@ use std::fmt::Display;
 
 use chrono::{Datelike, Month, NaiveDate};
 use owo_colors::{AnsiColors, DynColors, OwoColorize};
+use serde::Deserialize;
 
+use crate::cal_date::CalendarDate;
+use crate::config::deserialize_color;
 use crate::planner::Planner;
-use crate::vacation_day::VacationDay;
 
 /// Colors to use for each type of vacation day.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct CalendarColors {
+    #[serde(deserialize_with = "deserialize_color")]
     pub vacation: DynColors,
+    #[serde(deserialize_with = "deserialize_color")]
     pub weekend: DynColors,
+    #[serde(deserialize_with = "deserialize_color")]
     pub holiday: DynColors,
 }
 
@@ -80,9 +86,9 @@ impl Display for CalendarYear<'_> {
                             .expect("CalendarMonth always renders eight lines"),
                     )?;
                 }
-                writeln!(f, "")?
+                writeln!(f)?
             }
-            writeln!(f, "")?
+            writeln!(f)?
         }
 
         write!(
@@ -133,24 +139,24 @@ impl Display for CalendarMonth<'_> {
                 let date =
                     NaiveDate::from_ymd_opt(self.year, self.month.number_from_month(), day as u32)
                         .unwrap();
-                let vacation_day = VacationDay::from(date);
+                let calendar_date = self.planner.classify(date);
 
-                match vacation_day {
-                    VacationDay::Weekend(..) => {
-                        write!(f, "{:>2} ", day.on_color(self.colors.weekend))?
-                    }
-                    VacationDay::Holiday(..) => {
-                        write!(f, "{:>2} ", day.on_color(self.colors.holiday))?
-                    }
-                    _ if self.planner.is_vacation(&vacation_day) => {
-                        write!(f, "{:>2} ", day.on_color(self.colors.vacation))?;
-                    }
-                    VacationDay::Workday(..) => write!(f, "{:>2} ", day)?,
+                let color = match calendar_date {
+                    CalendarDate::Weekend(..) => Some(self.colors.weekend),
+                    CalendarDate::Holiday(..) => Some(self.colors.holiday),
+                    _ if self.planner.is_vacation(&calendar_date) => Some(self.colors.vacation),
+                    CalendarDate::HalfHoliday(..) => Some(self.colors.holiday),
+                    CalendarDate::Workday(..) => None,
+                };
+
+                match color {
+                    Some(color) => write!(f, "{:>2} ", day.on_color(color))?,
+                    None => write!(f, "{:>2} ", day)?,
                 }
             }
 
             if week < 5 {
-                writeln!(f, "")?
+                writeln!(f)?
             }
         }
 
