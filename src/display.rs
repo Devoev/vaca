@@ -4,34 +4,11 @@ use core::fmt;
 use std::fmt::Display;
 
 use chrono::{Datelike, Month, NaiveDate};
-use owo_colors::{AnsiColors, DynColors, OwoColorize};
-use serde::Deserialize;
+use owo_colors::OwoColorize;
 
-use crate::cal_date::CalendarDate;
-use crate::config::deserialize_color;
+use crate::config::CalendarColors;
+use crate::day::CalendarDate;
 use crate::planner::Planner;
-
-/// Colors to use for each type of vacation day.
-#[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct CalendarColors {
-    #[serde(deserialize_with = "deserialize_color")]
-    pub vacation: DynColors,
-    #[serde(deserialize_with = "deserialize_color")]
-    pub weekend: DynColors,
-    #[serde(deserialize_with = "deserialize_color")]
-    pub holiday: DynColors,
-}
-
-impl Default for CalendarColors {
-    fn default() -> Self {
-        Self {
-            vacation: DynColors::Ansi(AnsiColors::Green),
-            weekend: DynColors::Ansi(AnsiColors::Blue),
-            holiday: DynColors::Ansi(AnsiColors::Yellow),
-        }
-    }
-}
 
 /// A calendar year displayed in a grid of months, with `columns` months per row.
 pub struct CalendarYear<'a> {
