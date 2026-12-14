@@ -1,81 +1,140 @@
 //! [`Planner`] struct to plan the vacation calendar.
 
-use std::collections::HashMap;
-use std::iter::zip;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 
-use chrono::{Datelike, NaiveDate};
+use chrono::NaiveDate;
 
+use crate::cal_date::CalendarDate;
+use crate::config::CarryOver;
 use crate::display::{CalendarColors, CalendarYear};
-use crate::vacation_day::VacationDay;
+use crate::holiday::HolidayRules;
 
 /// Vacation planner.
 pub struct Planner {
-    /// Vector of all vacation days.
-    vacation_days: Vec<VacationDay>,
+    /// All vacation days, sorted by date.
+    vacation_days: BTreeSet<CalendarDate>,
 
-    /// The first year covered by this planner.
-    first: i32,
+    /// Rules that decide which dates are holidays.
+    rules: HolidayRules,
 
-    /// The last year covered by this planner.
-    last: i32,
+    /// The years covered by this planner.
+    years: RangeInclusive<i32>,
 
-    /// Year to total vacation days map.
-    vacation_days_per_year: HashMap<i32, usize>,
+    /// Vacation days available in each year of `years`.
+    allowance: BTreeMap<i32, f64>,
+
+    /// What happens to vacation days left at the end of a year.
+    carry_over: CarryOver,
+}
+
+/// Vacation balance of a single year.
+#[derive(Debug, Clone, Copy)]
+pub struct YearSummary {
+    pub year: i32,
+
+    /// Days carried over from the previous year (negative if it was overdrawn).
+    pub carried_in: f64,
+
+    /// Carried-over days that expire unused.
+    pub expired: f64,
+
+    /// The date on which carried-over days expire, if they do.
+    pub expiry: Option<NaiveDate>,
+
+    /// Days left at the end of the year.
+    pub remaining: f64,
 }
 
 impl Planner {
-    /// Constructs a new vacation planner from a given iterator of dates for vacation.
+    /// Constructs a new vacation planner from the given vacation `dates`.
+    ///
+    /// `allowance` must contain an entry for every year in `years`.
     pub fn new(
-        dates: impl Iterator<Item = NaiveDate>,
+        dates: impl IntoIterator<Item = NaiveDate>,
+        rules: HolidayRules,
         years: RangeInclusive<i32>,
-        vacation_days: &[usize],
+        allowance: BTreeMap<i32, f64>,
+        carry_over: CarryOver,
     ) -> Self {
         Planner {
-            vacation_days: dates.map(VacationDay::from).collect(),
-            first: *years.start(),
-            last: *years.end(),
-            vacation_days_per_year: zip(years, vacation_days.to_vec()).collect(),
+            vacation_days: dates.into_iter().map(|date| rules.classify(date)).collect(),
+            rules,
+            years,
+            allowance,
+            carry_over,
         }
     }
 
-    /// Returns `true` if the given `day` is a vacation day, `false` otherwise.
-    pub fn is_vacation(&self, day: &VacationDay) -> bool {
-        self.vacation_days.contains(day)
+    /// Classifies the given `date` as a [`CalendarDate`].
+    pub fn classify(&self, date: NaiveDate) -> CalendarDate {
+        self.rules.classify(date)
     }
 
-    /// Returns the total number of days used for vacation in the given `year`.
-    fn num_taken_days_year(&self, year: i32) -> usize {
+    /// Returns `true` if the given `date` is a vacation day, `false` otherwise.
+    pub fn is_vacation(&self, date: &CalendarDate) -> bool {
+        self.vacation_days.contains(date)
+    }
+
+    /// Returns the vacation days used between `from` and `to` (inclusive).
+    fn taken(&self, from: NaiveDate, to: NaiveDate) -> f64 {
         self.vacation_days
             .iter()
-            .filter(|day| matches!(day, VacationDay::Workday(date) if date.year() == year))
-            .count()
-    }
-
-    /// Returns the total number of remaining vacation days in the given `year`.
-    fn num_remaining_days_year(&self, year: i32) -> usize {
-        self.vacation_days_per_year[&year] - self.num_taken_days_year(year)
-    }
-
-    /// Returns the total number of remaining vacation days until the given `year` (inclusive).
-    pub fn num_remaining_days_until(&self, year: i32) -> usize {
-        (self.first..=year)
-            .map(|y| self.num_remaining_days_year(y))
+            .filter(|day| (from..=to).contains(&day.date()))
+            .map(CalendarDate::cost)
             .sum()
     }
 
-    /// Returns the total number of remaining vacation days.
-    pub fn num_remaining_days(&self) -> usize {
-        self.num_remaining_days_until(self.last)
+    /// Returns the vacation balance of every year, in order.
+    ///
+    /// Carried-over days are used before the days of the current year.
+    pub fn summaries(&self) -> Vec<YearSummary> {
+        let mut carried_in = 0.0;
+
+        self.years
+            .clone()
+            .map(|year| {
+                let first = NaiveDate::from_ymd_opt(year, 1, 1).unwrap();
+                let last = NaiveDate::from_ymd_opt(year, 12, 31).unwrap();
+
+                let expiry = match self.carry_over {
+                    CarryOver::Unlimited => None,
+                    CarryOver::Never => first.pred_opt(),
+                    CarryOver::Until(month, day) => NaiveDate::from_ymd_opt(year, month, day),
+                };
+                let expired = match expiry {
+                    Some(expiry) if carried_in > 0.0 => {
+                        let used_before_expiry = if expiry < first {
+                            0.0
+                        } else {
+                            self.taken(first, expiry)
+                        };
+                        (carried_in - used_before_expiry).max(0.0)
+                    }
+                    _ => 0.0,
+                };
+
+                let summary = YearSummary {
+                    year,
+                    carried_in,
+                    expired,
+                    expiry,
+                    remaining: carried_in - expired + self.allowance[&year]
+                        - self.taken(first, last),
+                };
+                carried_in = summary.remaining;
+                summary
+            })
+            .collect()
     }
 
     /// Returns a [`CalendarYear`] for the given `year` and `columns` months per row.
-    pub fn year(&self, year: i32, columns: usize) -> CalendarYear<'_> {
+    pub fn year(&self, year: i32, columns: usize, colors: CalendarColors) -> CalendarYear<'_> {
         CalendarYear {
             planner: self,
             year,
             columns,
-            colors: CalendarColors::default(),
+            colors,
         }
     }
 }

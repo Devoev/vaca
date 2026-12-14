@@ -1,0 +1,35 @@
+# Example vaca config. Copy it to ~/.config/vaca/config.toml and adjust it.
+
+[calendar]
+# URL (http/https) or path to an .ics file. Relative paths are resolved
+# against the directory of this config file.
+source = "vacation.ics"
+# Events whose title contains this keyword count as vacation.
+keyword = "Urlaub"
+# Optional basic auth for URLs. The password is taken from the VACA_PASSWORD
+# environment variable, password_command or password, in that order.
+# username = "me"
+# password_command = "pass show calendar"
+# password = "secret"
+
+[holidays]
+# ISO 3166-1 alpha-2 country code.
+country = "DE"
+# "full", "half" or "none" (default: "full").
+christmas_eve = "half"
+new_years_eve = "half"
+
+[allowance]
+# Used for years not listed below.
+default = 30
+# "unlimited", "none", or a "MM-DD" date in the following year.
+carry_over = "03-31"
+
+[allowance.years]
+2025 = 28
+
+# Optional: color names like "green" / "bright blue", or hex like "#ff8800".
+[colors]
+vacation = "green"
+weekend = "blue"
+holiday = "yellow"
