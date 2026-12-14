@@ -33,7 +33,7 @@ complete, commented example.
 source = "https://example.com/calendars/me/vacation.ics"  # or a path to an .ics file
 keyword = "Urlaub"            # events whose title contains this count as vacation
 username = "me"               # optional
-password_command = "pass show calendar"  # optional
+password = "secret"           # optional, see below
 
 [holidays]
 country = "DE"                # ISO 3166-1 alpha-2 code
@@ -57,11 +57,8 @@ holiday = "yellow"
 
 Relative file paths in `source` are resolved against the config file's
 directory. For URLs, `vaca` uses HTTP basic auth when a `username` is set.
-The password is taken from the first of these that is set:
-
-1. the `VACA_PASSWORD` environment variable
-2. `password_command`, a shell command whose first output line is the password
-3. `password`, stored directly in the config file
+The password is taken from the `VACA_PASSWORD` environment variable if it is
+set, otherwise from `password` in the config file.
 
 Multi-day all-day events count every day from the start date up to the end
 date, not including the end date (the normal iCalendar convention).

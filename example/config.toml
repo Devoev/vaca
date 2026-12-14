@@ -7,9 +7,8 @@ source = "vacation.ics"
 # Events whose title contains this keyword count as vacation.
 keyword = "Urlaub"
 # Optional basic auth for URLs. The password is taken from the VACA_PASSWORD
-# environment variable, password_command or password, in that order.
+# environment variable if set, otherwise from password.
 # username = "me"
-# password_command = "pass show calendar"
 # password = "secret"
 
 [holidays]
