@@ -4,6 +4,8 @@ use std::cmp::Ordering;
 
 use chrono::NaiveDate;
 
+use crate::days::Days;
+
 #[cfg(doc)]
 use crate::holiday::HolidayRules;
 
@@ -38,11 +40,11 @@ impl CalendarDate {
     }
 
     /// Number of vacation days it costs to take this day off.
-    pub fn cost(&self) -> f64 {
+    pub fn cost(&self) -> Days {
         match self {
-            CalendarDate::Workday(..) => 1.0,
-            CalendarDate::HalfHoliday(..) => 0.5,
-            CalendarDate::Weekend(..) | CalendarDate::Holiday(..) => 0.0,
+            CalendarDate::Workday(..) => Days::ONE,
+            CalendarDate::HalfHoliday(..) => Days::HALF,
+            CalendarDate::Weekend(..) | CalendarDate::Holiday(..) => Days::ZERO,
         }
     }
 }
