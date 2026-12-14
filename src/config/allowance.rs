@@ -6,7 +6,7 @@ use anyhow::{Result, anyhow};
 use chrono::NaiveDate;
 use serde::Deserialize;
 
-use crate::days::Days;
+use crate::day::Days;
 
 /// How many vacation days are available.
 #[derive(Debug, Deserialize)]
