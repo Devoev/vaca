@@ -36,7 +36,7 @@ pub async fn load_vacation_dates(
 
 /// Downloads the calendar, using basic auth if a username is configured.
 async fn fetch(config: &CalendarConfig) -> Result<String> {
-    let password = config.resolve_password()?;
+    let password = config.resolve_password();
     let mut request = Client::new().get(&config.source);
 
     match (&config.username, password) {
