@@ -1,6 +1,7 @@
 //! The `[allowance]` section: how many vacation days are available.
 
 use std::collections::BTreeMap;
+use std::ops::RangeInclusive;
 
 use anyhow::{Result, anyhow};
 use chrono::NaiveDate;
@@ -25,6 +26,23 @@ pub struct AllowanceConfig {
 }
 
 impl AllowanceConfig {
+    /// Returns the range of years to compute balance for.
+    ///
+    /// This range starts from the earliest year to latest year or the `current_year`.
+    ///
+    /// The first year starts with nothing carried over.
+    pub fn balance_years(&self, current_year: i32) -> RangeInclusive<i32> {
+        let first = self
+            .years
+            .first_key_value()
+            .map_or(current_year, |(&year, _)| year);
+        let last = self
+            .years
+            .last_key_value()
+            .map_or(current_year, |(&year, _)| year);
+        first..=last.max(current_year)
+    }
+
     /// Returns the vacation days available in `year`: the entry in `years`, or `default`.
     pub fn for_year(&self, year: i32) -> Result<Days> {
         self.years
@@ -77,5 +95,39 @@ impl TryFrom<String> for CarryOver {
                 Ok(CarryOver::Until { month, day })
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An allowance with one day in each of the `configured` years.
+    fn allowance(configured: &[i32]) -> AllowanceConfig {
+        AllowanceConfig {
+            default: None,
+            carry_over: CarryOver::Unlimited,
+            years: configured.iter().map(|&year| (year, Days::ONE)).collect(),
+        }
+    }
+
+    #[test]
+    fn nothing_configured_uses_current_year() {
+        assert_eq!(allowance(&[]).balance_years(2026), 2026..=2026);
+    }
+
+    #[test]
+    fn starts_at_first_configured_year() {
+        assert_eq!(allowance(&[2024, 2025]).balance_years(2026), 2024..=2026);
+    }
+
+    #[test]
+    fn ends_at_last_configured_year_if_in_future() {
+        assert_eq!(allowance(&[2025, 2028]).balance_years(2026), 2025..=2028);
+    }
+
+    #[test]
+    fn configured_years_in_future() {
+        assert_eq!(allowance(&[2030, 2031]).balance_years(2026), 2030..=2031);
     }
 }
