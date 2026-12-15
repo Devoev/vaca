@@ -7,7 +7,7 @@ use serde::{Deserialize, Deserializer};
 use crate::day::{CalendarDate, Holiday};
 
 /// Rules that decide which dates are holidays, read from the `[holidays]` config section.
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HolidayRules {
     /// ISO 3166-1 alpha-2 country code, e.g. `DE`.
@@ -24,7 +24,8 @@ pub struct HolidayRules {
 impl HolidayRules {
     /// Classifies the given `date` as a [`CalendarDate`].
     ///
-    /// Requires the holiday database to be initialized for `self.country`.
+    /// Public holidays are only recognized once the holiday database is loaded, see
+    /// [`VacationCalendar::load`](crate::calendar::VacationCalendar::load).
     pub fn classify(&self, date: NaiveDate) -> CalendarDate {
         if matches!(date.weekday(), Weekday::Sat | Weekday::Sun) {
             return CalendarDate::Weekend(date);
