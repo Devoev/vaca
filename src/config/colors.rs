@@ -4,7 +4,7 @@ use owo_colors::{AnsiColors, DynColors};
 use serde::{Deserialize, Deserializer};
 
 /// Colors to use for each type of vacation day.
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct CalendarColors {
     #[serde(deserialize_with = "deserialize_color")]
