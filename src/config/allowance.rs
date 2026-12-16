@@ -72,6 +72,21 @@ pub enum CarryOver {
     Until { month: u32, day: u32 },
 }
 
+impl CarryOver {
+    /// Computes the expiry date of the `year`.
+    ///
+    /// This the date on which days carried over expire, or `None` if they never do.
+    /// With [`CarryOver::Never`], this is December 31 of the previous year: carried-over days are
+    /// already expired when `year` starts.
+    pub fn expiry_date(self, year: i32) -> Option<NaiveDate> {
+        match self {
+            CarryOver::Unlimited => None,
+            CarryOver::Never => NaiveDate::from_ymd_opt(year - 1, 12, 31),
+            CarryOver::Until { month, day } => NaiveDate::from_ymd_opt(year, month, day),
+        }
+    }
+}
+
 impl TryFrom<String> for CarryOver {
     type Error = String;
 
