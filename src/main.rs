@@ -38,7 +38,7 @@ async fn main() -> Result<()> {
 
     // Holiday data is needed both for the balance and for every calendar shown.
     let holiday_years = *balance_years.start().min(displayed_years.start())
-        ..=*balance_years.end().max(displayed_years.end());
+        ..*balance_years.end().max(displayed_years.end()) + 1;
 
     // Load calendar and compute balances
     let vacations = VacationCalendar::load(calendar, config_dir, holidays, holiday_years).await?;
