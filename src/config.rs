@@ -12,7 +12,9 @@ mod calendar;
 mod colors;
 mod holidays;
 
-pub use allowance::{AllowanceConfig, CarryOver};
+pub use allowance::AllowanceConfig;
+#[cfg(test)]
+pub use allowance::CarryOver;
 pub use calendar::CalendarConfig;
 pub use colors::CalendarColors;
 pub use holidays::HolidayRules;
