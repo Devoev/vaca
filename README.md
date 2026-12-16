@@ -97,17 +97,20 @@ vaca --columns 3             # 3 months per row
 | Option            | Description                                                                 |
 | ----------------- | --------------------------------------------------------------------------- |
 | `-c, --config`    | Path to the config file                                                     |
-| `--from <YEAR>`   | First year to show and compute (default: earliest year in `allowance.years`, or the current year) |
-| `--to <YEAR>`     | Last year to show and compute (default: the later of the current year and the latest year in `allowance.years`) |
+| `--from <YEAR>`   | First year to show (default: the current year, or `--to` if earlier)        |
+| `--to <YEAR>`     | Last year to show (default: the current year, or `--from` if later)         |
 | `--columns <N>`   | Months per row, 1–12 (default: 4)                                           |
 | `-s, --summary`   | Only print the remaining days, without calendars                            |
 
-Without `--from` or `--to`, only the current year's calendar is printed. The
-remaining days are still computed over the whole default range. If you pass
-`--from` and/or `--to`, the calendars for every year in the range are printed.
+Without `--from` or `--to`, only the current year's calendar is printed. If you
+pass `--from` and/or `--to`, the calendars for every year in the range are
+printed.
 
-Carry-over is computed from `--from` onwards, so set it to the first year you
-want the balance to start from.
+`--from` and `--to` only choose which calendars are shown. The remaining days
+are always computed from the earliest year in `allowance.years` (or the current
+year) to the later of the latest year in `allowance.years` and the current year,
+starting with nothing carried over. To start the balance at a different year,
+change the years listed in `allowance.years`.
 
 To try it out without your own calendar:
 
