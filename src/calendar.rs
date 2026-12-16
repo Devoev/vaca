@@ -1,7 +1,7 @@
 //! [`VacationCalendar`]: which days are vacation, and how much each of them costs.
 
 use std::collections::BTreeSet;
-use std::ops::RangeInclusive;
+use std::ops::Range;
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -37,13 +37,13 @@ impl VacationCalendar {
         source: CalendarConfig,
         config_dir: &Path,
         rules: HolidayRules,
-        years: RangeInclusive<i32>,
+        years: Range<i32>,
     ) -> Result<Self> {
         let dates = source::load_vacation_dates(&source, config_dir).await?;
 
         holidays::Builder::new()
             .countries(&[rules.country])
-            .years(*years.start()..*years.end() + 1)
+            .years(years.clone())
             .init()
             .context("could not load holiday data")?;
 
