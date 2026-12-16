@@ -78,25 +78,38 @@ impl YearBalance {
     }
 }
 
-/// Returns the vacation balance of every year in `years`, in order.
-///
-/// The first year starts with nothing carried over; each following year starts with the
-/// remaining days of the year before. Fails if `allowance` has no entry for one of the years.
-pub fn balances(
-    calendar: &VacationCalendar,
-    allowance: &AllowanceConfig,
-    years: RangeInclusive<i32>,
-) -> Result<Vec<YearBalance>> {
-    let mut balances = Vec::new();
-    let mut carried_in = Days::ZERO;
+/// The vacation balance of consecutive years, ordered by year.
+#[derive(Debug)]
+pub struct Balances {
+    years: Vec<YearBalance>,
+}
 
-    for year in years {
-        let balance = YearBalance::new(year, carried_in, calendar, allowance)?;
-        carried_in = balance.remaining;
-        balances.push(balance);
+impl Balances {
+    /// Computes the balance of every year in `years`.
+    ///
+    /// The first year starts with nothing carried over; each following year starts with the
+    /// remaining days of the year before. Fails if `allowance` has no entry for one of the years.
+    pub fn new(
+        calendar: &VacationCalendar,
+        allowance: &AllowanceConfig,
+        years: RangeInclusive<i32>,
+    ) -> Result<Self> {
+        let mut balances = Vec::new();
+        let mut carried_in = Days::ZERO;
+
+        for year in years {
+            let balance = YearBalance::new(year, carried_in, calendar, allowance)?;
+            carried_in = balance.remaining;
+            balances.push(balance);
+        }
+
+        Ok(Balances { years: balances })
     }
 
-    Ok(balances)
+    /// Returns the balance of each year, ordered by year.
+    pub fn years(&self) -> &[YearBalance] {
+        &self.years
+    }
 }
 
 #[cfg(test)]
@@ -126,6 +139,15 @@ mod tests {
             new_years_eve: Holiday::Full,
         };
         VacationCalendar::new(dates.iter().copied(), rules)
+    }
+
+    /// Computes the balances and returns them per year.
+    fn balances(
+        calendar: &VacationCalendar,
+        allowance: &AllowanceConfig,
+        years: RangeInclusive<i32>,
+    ) -> Result<Vec<YearBalance>> {
+        Balances::new(calendar, allowance, years).map(|balances| balances.years().to_vec())
     }
 
     fn allowance(per_year: f64, carry_over: CarryOver) -> AllowanceConfig {
