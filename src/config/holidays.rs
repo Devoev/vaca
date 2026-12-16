@@ -1,39 +1,31 @@
-//! Holiday rules that decide which dates are holidays.
+//! The `[holidays]` section: which dates count as holidays.
 
 use chrono::{Datelike, NaiveDate, Weekday};
 use holidays::Country;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
-use crate::cal_date::CalendarDate;
+use crate::day::{CalendarDate, Holiday};
 
-/// Either a full, half or no holiday.
-///
-/// Special dates such as Christmas Eve can be a half holiday.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Holiday {
-    /// Full day off, taking it off costs no vacation.
-    Full,
-
-    /// Half day off, taking it off costs half a vacation day.
-    Half,
-
-    /// No holiday, unless the country has a public holiday on that date.
-    None,
-}
-
-/// Rules that decide which dates are holidays.
-#[derive(Debug, Clone, Copy)]
+/// Rules that decide which dates are holidays, read from the `[holidays]` config section.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct HolidayRules {
+    /// ISO 3166-1 alpha-2 country code, e.g. `DE`.
+    #[serde(deserialize_with = "deserialize_country")]
     pub country: Country,
+
+    #[serde(default = "full_holiday")]
     pub christmas_eve: Holiday,
+
+    #[serde(default = "full_holiday")]
     pub new_years_eve: Holiday,
 }
 
 impl HolidayRules {
     /// Classifies the given `date` as a [`CalendarDate`].
     ///
-    /// Requires the holiday database to be initialized for `self.country`.
+    /// Public holidays are only recognized once the holiday database is loaded, see
+    /// [`VacationCalendar::load`](crate::calendar::VacationCalendar::load).
     pub fn classify(&self, date: NaiveDate) -> CalendarDate {
         if matches!(date.weekday(), Weekday::Sat | Weekday::Sun) {
             return CalendarDate::Weekend(date);
@@ -54,4 +46,15 @@ impl HolidayRules {
             _ => CalendarDate::Workday(date),
         }
     }
+}
+
+fn full_holiday() -> Holiday {
+    Holiday::Full
+}
+
+fn deserialize_country<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Country, D::Error> {
+    let code = String::deserialize(deserializer)?;
+    code.to_uppercase().parse().map_err(|_| {
+        serde::de::Error::custom(format!("unknown or unsupported country code `{code}`"))
+    })
 }

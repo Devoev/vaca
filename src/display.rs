@@ -1,45 +1,46 @@
-//! Structs for displaying the calendar.
+//! Everything that is printed: the calendar grid and the vacation balance.
 
 use core::fmt;
 use std::fmt::Display;
 
 use chrono::{Datelike, Month, NaiveDate};
-use owo_colors::{AnsiColors, DynColors, OwoColorize};
+use owo_colors::OwoColorize;
 
-use crate::planner::Planner;
-use crate::vacation_day::VacationDay;
-
-/// Colors to use for each type of vacation day.
-#[derive(Debug, Clone, Copy)]
-pub struct CalendarColors {
-    pub vacation: DynColors,
-    pub weekend: DynColors,
-    pub holiday: DynColors,
-}
-
-impl Default for CalendarColors {
-    fn default() -> Self {
-        Self {
-            vacation: DynColors::Ansi(AnsiColors::Green),
-            weekend: DynColors::Ansi(AnsiColors::Blue),
-            holiday: DynColors::Ansi(AnsiColors::Yellow),
-        }
-    }
-}
+use crate::balance::Balances;
+use crate::calendar::VacationCalendar;
+use crate::config::CalendarColors;
+use crate::day::CalendarDate;
 
 /// A calendar year displayed in a grid of months, with `columns` months per row.
 pub struct CalendarYear<'a> {
-    /// Planner that owns this calendar year.
-    pub planner: &'a Planner,
-
-    /// The year to display.
-    pub year: i32,
-
-    /// Number of columns to display in the calendar.
-    pub columns: usize,
+    /// The vacation days to display.
+    calendar: &'a VacationCalendar,
 
     /// Colors to use for each type of vacation day.
-    pub colors: CalendarColors,
+    colors: &'a CalendarColors,
+
+    /// The year to display.
+    year: i32,
+
+    /// Number of columns to display in the calendar.
+    columns: usize,
+}
+
+impl<'a> CalendarYear<'a> {
+    /// Creates a calendar of `year` from `calendar` in `colors`, with `columns` months per row.
+    pub fn new(
+        calendar: &'a VacationCalendar,
+        colors: &'a CalendarColors,
+        year: i32,
+        columns: usize,
+    ) -> Self {
+        CalendarYear {
+            calendar,
+            colors,
+            year,
+            columns,
+        }
+    }
 }
 
 impl Display for CalendarYear<'_> {
@@ -51,10 +52,10 @@ impl Display for CalendarYear<'_> {
 
         let calendars: Vec<_> = (1_u8..=12)
             .map(|number| CalendarMonth {
-                planner: self.planner,
+                calendar: self.calendar,
+                colors: self.colors,
                 year: self.year,
                 month: Month::try_from(number).unwrap(),
-                colors: self.colors,
             })
             .map(|calendar| calendar.to_string())
             .collect();
@@ -80,9 +81,9 @@ impl Display for CalendarYear<'_> {
                             .expect("CalendarMonth always renders eight lines"),
                     )?;
                 }
-                writeln!(f, "")?
+                writeln!(f)?
             }
-            writeln!(f, "")?
+            writeln!(f)?
         }
 
         write!(
@@ -99,10 +100,10 @@ impl Display for CalendarYear<'_> {
 
 /// A calendar month.
 struct CalendarMonth<'a> {
-    pub planner: &'a Planner,
-    pub year: i32,
-    pub month: Month,
-    pub colors: CalendarColors,
+    calendar: &'a VacationCalendar,
+    colors: &'a CalendarColors,
+    year: i32,
+    month: Month,
 }
 
 impl Display for CalendarMonth<'_> {
@@ -133,25 +134,54 @@ impl Display for CalendarMonth<'_> {
                 let date =
                     NaiveDate::from_ymd_opt(self.year, self.month.number_from_month(), day as u32)
                         .unwrap();
-                let vacation_day = VacationDay::from(date);
+                let calendar_date = self.calendar.classify(date);
 
-                match vacation_day {
-                    VacationDay::Weekend(..) => {
-                        write!(f, "{:>2} ", day.on_color(self.colors.weekend))?
-                    }
-                    VacationDay::Holiday(..) => {
-                        write!(f, "{:>2} ", day.on_color(self.colors.holiday))?
-                    }
-                    _ if self.planner.is_vacation(&vacation_day) => {
-                        write!(f, "{:>2} ", day.on_color(self.colors.vacation))?;
-                    }
-                    VacationDay::Workday(..) => write!(f, "{:>2} ", day)?,
+                let color = match calendar_date {
+                    CalendarDate::Weekend(..) => Some(self.colors.weekend),
+                    CalendarDate::Holiday(..) => Some(self.colors.holiday),
+                    _ if self.calendar.is_vacation(&calendar_date) => Some(self.colors.vacation),
+                    CalendarDate::HalfHoliday(..) => Some(self.colors.holiday),
+                    CalendarDate::Workday(..) => None,
+                };
+
+                match color {
+                    Some(color) => write!(f, "{:>2} ", day.on_color(color))?,
+                    None => write!(f, "{:>2} ", day)?,
                 }
             }
 
             if week < 5 {
-                writeln!(f, "")?
+                writeln!(f)?
             }
+        }
+
+        Ok(())
+    }
+}
+
+/// The vacation balance: which carried-over days expire, and how many days are left at the end.
+impl Display for Balances {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for balance in self.years() {
+            if let Some(expired) = balance.expired {
+                writeln!(
+                    f,
+                    "{} of {} carried-over days from {} expire unused on {}.",
+                    expired.days.bold().yellow(),
+                    balance.carried_in,
+                    balance.year - 1,
+                    expired.on,
+                )?;
+            }
+        }
+
+        if let Some(last) = self.years().last() {
+            write!(
+                f,
+                "You have {} vacation days left at the end of {}.",
+                last.remaining.bold().bright_red(),
+                last.year,
+            )?;
         }
 
         Ok(())

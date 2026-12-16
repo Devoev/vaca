@@ -1,106 +1,58 @@
-use std::error::Error;
+use std::path::Path;
 
-use chrono::NaiveDate;
-use icalendar::{Calendar, Component};
-use owo_colors::OwoColorize;
-use reqwest::Client;
-use tokio;
+use anyhow::Result;
+use chrono::{Datelike, Local};
+use clap::Parser;
 
+mod balance;
+mod calendar;
+mod cli;
+mod config;
+mod day;
 mod display;
-mod planner;
-mod vacation_day;
+mod source;
 
-use crate::planner::Planner;
+use crate::balance::Balances;
+use crate::calendar::VacationCalendar;
+use crate::cli::Cli;
+use crate::config::Config;
+use crate::display::CalendarYear;
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn Error>> {
-    holidays::init().unwrap();
+async fn main() -> Result<()> {
+    // Parse CLI and config
+    let cli = Cli::parse();
+    let config_path = cli.config_path()?;
+    let config_dir = config_path.parent().unwrap_or(Path::new("."));
+    let Config {
+        calendar,
+        holidays,
+        allowance,
+        colors,
+    } = Config::load(&config_path)?;
 
-    // let planner = example_planner();
-    let planner = planner_from_ics().await?;
+    // Compute years for balance,
+    let current_year = Local::now().year();
+    let balance_years = allowance.balance_years(current_year);
+    let displayed_years = cli.displayed_years(current_year)?;
 
-    println!("{}", planner.year(2025, 4));
-    println!("");
-    println!("{}", planner.year(2026, 4));
-    println!("");
-    println!(
-        "You have {} vacation days left.",
-        planner.num_remaining_days().bold().bright_red(),
-    );
+    // Holiday data is needed both for the balance and for every calendar shown.
+    let holiday_years = *balance_years.start().min(displayed_years.start())
+        ..*balance_years.end().max(displayed_years.end()) + 1;
+
+    // Load calendar and compute balances
+    let vacations = VacationCalendar::load(calendar, config_dir, holidays, holiday_years).await?;
+    let balances = Balances::new(&vacations, &allowance, balance_years)?;
+
+    // Print out
+    if !cli.summary {
+        let columns = cli.columns.into();
+        for year in displayed_years {
+            println!("{}", CalendarYear::new(&vacations, &colors, year, columns));
+            println!();
+        }
+    }
+    println!("{balances}");
 
     Ok(())
-}
-
-async fn planner_from_ics() -> Result<Planner, Box<dyn Error>> {
-    // Get credentials from environment variables
-    dotenvy::dotenv()?;
-    let url = std::env::var("CAL_URL")?;
-    let username = std::env::var("CAL_USERNAME")?;
-    let password = std::env::var("CAL_PASSWORD")?;
-
-    // Fetch the calendar data and parse
-    let client = Client::new();
-    let response = client
-        .get(url)
-        .basic_auth(username, Some(password))
-        .send()
-        .await?;
-
-    if !response.status().is_success() {
-        panic!("Request failed with status: {}", response.status());
-    }
-
-    let respone_text = response.text().await?;
-    let calendar: Calendar = respone_text.parse()?;
-
-    // Collect vacation dates
-    let mut dates = Vec::new();
-    for event in calendar
-        .events()
-        .filter(|event| event.get_summary().unwrap().contains("Urlaub"))
-    {
-        let start = event.get_start().unwrap().date_naive();
-        let end = event.get_end().unwrap().date_naive();
-        let num_days = (end - start).num_days();
-        dates.extend(start.iter_days().take(num_days as usize));
-    }
-
-    // Construct planner
-    Ok(Planner::new(dates.into_iter(), 2025..=2026, &[28, 30]))
-}
-
-fn example_planner() -> Planner {
-    let mut dates = Vec::new();
-
-    // 2025
-    dates.push(NaiveDate::from_ymd_opt(2025, 4, 11).unwrap());
-
-    let start = NaiveDate::from_ymd_opt(2025, 7, 7).unwrap();
-    dates.extend(start.iter_days().take(3));
-
-    dates.push(NaiveDate::from_ymd_opt(2025, 7, 18).unwrap());
-    dates.push(NaiveDate::from_ymd_opt(2025, 8, 1).unwrap());
-
-    let start = NaiveDate::from_ymd_opt(2025, 9, 8).unwrap();
-    dates.extend(start.iter_days().take(10));
-
-    let start = NaiveDate::from_ymd_opt(2025, 11, 24).unwrap();
-    dates.extend(start.iter_days().take(17));
-
-    // 2026
-    dates.push(NaiveDate::from_ymd_opt(2026, 3, 6).unwrap());
-
-    let start = NaiveDate::from_ymd_opt(2026, 4, 13).unwrap();
-    dates.extend(start.iter_days().take(3));
-
-    dates.push(NaiveDate::from_ymd_opt(2026, 7, 10).unwrap());
-
-    let start = NaiveDate::from_ymd_opt(2026, 8, 17).unwrap();
-    dates.extend(start.iter_days().take(10));
-
-    let start = NaiveDate::from_ymd_opt(2026, 11, 2).unwrap();
-    dates.extend(start.iter_days().take(7));
-
-    // Construct planner
-    Planner::new(dates.into_iter(), 2025..=2026, &[28, 30])
 }

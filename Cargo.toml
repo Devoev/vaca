@@ -4,10 +4,14 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-chrono = "0.4.45"
-dotenvy = "0.15.7"
+anyhow = "1.0.105"
+chrono = "0.4.46"
+clap = { version = "4.6.10", features = ["derive"] }
+directories = "6.0.0"
 holidays = "0.1.0"
-icalendar = "0.17.13"
+icalendar = "0.17.17"
 owo-colors = "4.4"
 reqwest = "0.13.5"
+serde = { version = "1.0.230", features = ["derive"] }
 tokio = { version = "1", features = ["full"] }
+toml = "1.2.3"
