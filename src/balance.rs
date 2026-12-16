@@ -6,7 +6,7 @@ use anyhow::Result;
 use chrono::NaiveDate;
 
 use crate::calendar::VacationCalendar;
-use crate::config::{AllowanceConfig, CarryOver};
+use crate::config::AllowanceConfig;
 use crate::day::Days;
 
 /// Vacation balance of a single year.
@@ -50,12 +50,9 @@ impl YearBalance {
         let last = NaiveDate::from_ymd_opt(year, 12, 31).unwrap();
 
         // Compute expired dates
-        let expiry = match allowance.carry_over {
-            CarryOver::Unlimited => None,
-            CarryOver::Never => first.pred_opt(),
-            CarryOver::Until { month, day } => NaiveDate::from_ymd_opt(year, month, day),
-        };
-        let expired = expiry
+        let expired = allowance
+            .carry_over
+            .expiry_date(year)
             .map(|on| {
                 let used_before_expiry = if on < first {
                     Days::ZERO
@@ -109,7 +106,7 @@ mod tests {
     use holidays::Country;
 
     use super::*;
-    use crate::config::HolidayRules;
+    use crate::config::{CarryOver, HolidayRules};
     use crate::day::Holiday;
 
     fn days(days: f64) -> Days {
