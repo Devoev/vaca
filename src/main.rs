@@ -1,124 +1,58 @@
-use std::collections::BTreeMap;
 use std::path::Path;
 
-use anyhow::{Context, Result, bail};
-use chrono::{Datelike, Local, NaiveDate};
+use anyhow::Result;
+use chrono::{Datelike, Local};
 use clap::Parser;
-use owo_colors::OwoColorize;
 
-mod cal_date;
+mod balance;
+mod calendar;
 mod cli;
 mod config;
+mod day;
 mod display;
-mod holiday;
-mod planner;
 mod source;
 
+use crate::balance::Balances;
+use crate::calendar::VacationCalendar;
 use crate::cli::Cli;
 use crate::config::Config;
-use crate::planner::Planner;
+use crate::display::CalendarYear;
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    // Parse CLI and config
     let cli = Cli::parse();
-
-    // Load config
-    let config_path = match cli.config {
-        Some(path) => path,
-        None => Config::default_path().context("could not determine the config directory")?,
-    };
-    if !config_path.exists() {
-        bail!(
-            "config file {} not found, see the README for an example",
-            config_path.display()
-        );
-    }
-    let config = Config::load(&config_path)?;
-
-    // Determine the years to compute
-    let current_year = Local::now().year();
-    let configured_years = &config.allowance.years;
-    let from = cli
-        .from
-        .or(configured_years.keys().next().copied())
-        .unwrap_or(current_year);
-    let to = cli.to.unwrap_or_else(|| {
-        let last_configured = configured_years.keys().last().copied();
-        last_configured
-            .unwrap_or(current_year)
-            .max(current_year)
-            .max(from)
-    });
-    if from > to {
-        bail!("--from ({from}) must not be after --to ({to})");
-    }
-
-    // Without an explicit range, only show the current year (but still compute the full range)
-    let displayed_years = if cli.from.is_some() || cli.to.is_some() {
-        from..=to
-    } else {
-        let year = current_year.clamp(from, to);
-        year..=year
-    };
-
-    let allowance = (from..=to)
-        .map(|year| Ok((year, config.allowance(year)?)))
-        .collect::<Result<BTreeMap<_, _>>>()?;
-
-    // Load holidays
-    let rules = config.holiday_rules();
-    holidays::Builder::new()
-        .countries(&[rules.country])
-        .years(from..to + 1)
-        .init()
-        .context("could not load holiday data")?;
-    for year in from..=to {
-        let first = NaiveDate::from_ymd_opt(year, 1, 1).unwrap();
-        if holidays::contains(rules.country, first).is_err() {
-            eprintln!("Warning: no holiday data for {year}, public holidays will not be shown");
-        }
-    }
-
-    // Load vacation dates
-    let base_dir = config_path.parent().unwrap_or(Path::new("."));
-    let dates = source::load_vacation_dates(&config.calendar, base_dir).await?;
-
-    let planner = Planner::new(
-        dates,
-        rules,
-        from..=to,
+    let config_path = cli.config_path()?;
+    let config_dir = config_path.parent().unwrap_or(Path::new("."));
+    let Config {
+        calendar,
+        holidays,
         allowance,
-        config.allowance.carry_over,
-    );
+        colors,
+    } = Config::load(&config_path)?;
 
-    // Print output
+    // Compute years for balance,
+    let current_year = Local::now().year();
+    let balance_years = allowance.balance_years(current_year);
+    let displayed_years = cli.displayed_years(current_year)?;
+
+    // Holiday data is needed both for the balance and for every calendar shown.
+    let holiday_years = *balance_years.start().min(displayed_years.start())
+        ..=*balance_years.end().max(displayed_years.end());
+
+    // Load calendar and compute balances
+    let vacations = VacationCalendar::load(calendar, config_dir, holidays, holiday_years).await?;
+    let balances = Balances::new(&vacations, &allowance, balance_years)?;
+
+    // Print out
     if !cli.summary {
+        let columns = cli.columns.into();
         for year in displayed_years {
-            println!("{}", planner.year(year, cli.columns.into(), config.colors));
+            println!("{}", CalendarYear::new(&vacations, &colors, year, columns));
             println!();
         }
     }
-
-    let summaries = planner.summaries();
-    for summary in &summaries {
-        if let Some(expiry) = summary.expiry
-            && summary.expired > 0.0
-        {
-            println!(
-                "{} of {} carried-over days from {} expire unused on {}.",
-                summary.expired.bold().yellow(),
-                summary.carried_in,
-                summary.year - 1,
-                expiry,
-            );
-        }
-    }
-
-    let remaining = summaries.last().map_or(0.0, |summary| summary.remaining);
-    println!(
-        "You have {} vacation days left at the end of {to}.",
-        remaining.bold().bright_red(),
-    );
+    println!("{balances}");
 
     Ok(())
 }
