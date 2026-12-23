@@ -1,6 +1,6 @@
 # vaca
 
-Vacation planner written in Rust.
+CLI vacation planner.
 
 `vaca` reads your vacation events from an `.ics` calendar (a URL, optionally
 password protected, or a local file), prints a colored year calendar in the
@@ -94,13 +94,13 @@ vaca --from 2026 --to 2027   # calendars for all years from 2026 to 2027
 vaca --columns 3             # 3 months per row
 ```
 
-| Option            | Description                                                                 |
-| ----------------- | --------------------------------------------------------------------------- |
-| `-c, --config`    | Path to the config file                                                     |
-| `--from <YEAR>`   | First year to show (default: the current year, or `--to` if earlier)        |
-| `--to <YEAR>`     | Last year to show (default: the current year, or `--from` if later)         |
-| `--columns <N>`   | Months per row, 1–12 (default: 4)                                           |
-| `-s, --summary`   | Only print the remaining days, without calendars                            |
+| Option          | Description                                                          |
+| --------------- | -------------------------------------------------------------------- |
+| `-c, --config`  | Path to the config file                                              |
+| `--from <YEAR>` | First year to show (default: the current year, or `--to` if earlier) |
+| `--to <YEAR>`   | Last year to show (default: the current year, or `--from` if later)  |
+| `--columns <N>` | Months per row, 1–12 (default: 4)                                    |
+| `-s, --summary` | Only print the remaining days, without calendars                     |
 
 Without `--from` or `--to`, only the current year's calendar is printed. If you
 pass `--from` and/or `--to`, the calendars for every year in the range are
