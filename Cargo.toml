@@ -2,6 +2,14 @@
 name = "vaca"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+description = "Terminal vacation planner: reads vacation days from an .ics calendar and shows how many you have left"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/Devoev/vaca"
+readme = "README.md"
+keywords = ["vacation", "calendar", "ics", "holidays", "cli"]
+categories = ["command-line-utilities", "date-and-time"]
+exclude = [".gitignore"]
 
 [dependencies]
 anyhow = "1.0.105"
@@ -9,7 +17,7 @@ chrono = "0.4.46"
 clap = { version = "4.6.10", features = ["derive"] }
 directories = "6.0.0"
 holidays = "0.1.0"
-icalendar = "0.17.17"
+icalendar = "0.17.18"
 owo-colors = "4.4"
 reqwest = "0.13.5"
 serde = { version = "1.0.230", features = ["derive"] }
